@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Get Codes - Demo with Mock Data</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 28px;
+        }
+
+        .demo-badge {
+            background: #ffd700;
+            color: #333;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .autocomplete-wrapper {
+            position: relative;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .autocomplete-items {
+            position: absolute;
+            border: 1px solid #d4d4d4;
+            border-top: none;
+            z-index: 99;
+            top: 100%;
+            left: 0;
+            right: 0;
+            max-height: 300px;
+            overflow-y: auto;
+            background: white;
+            border-radius: 0 0 8px 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            display: none;
+        }
+
+        .autocomplete-items.active {
+            display: block;
+        }
+
+        .autocomplete-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.2s ease;
+        }
+
+        .autocomplete-item:hover {
+            background-color: #f5f5f5;
+        }
+
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-item.active {
+            background-color: #667eea;
+            color: white;
+        }
+
+        .loading {
+            padding: 12px 16px;
+            color: #999;
+            text-align: center;
+            font-style: italic;
+        }
+
+        .no-results {
+            padding: 12px 16px;
+            color: #999;
+            text-align: center;
+        }
+
+        .selected-value {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            font-size: 14px;
+            color: #666;
+            display: none;
+        }
+
+        .selected-value.show {
+            display: block;
+        }
+
+        .selected-value strong {
+            color: #333;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 24px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Get Codes</h1>
+        <div class="demo-badge">DEMO MODE - Using Mock Data</div>
+        
+        <div class="input-group">
+            <label for="materialCode">Material Code</label>
+            <div class="autocomplete-wrapper">
+                <input 
+                    type="text" 
+                    id="materialCode" 
+                    placeholder="Start typing to search..."
+                    autocomplete="off"
+                >
+                <div id="materialCodeList" class="autocomplete-items"></div>
+            </div>
+            <div id="materialCodeSelected" class="selected-value"></div>
+        </div>
+
+        <div class="input-group">
+            <label for="templateCode">Template Code</label>
+            <div class="autocomplete-wrapper">
+                <input 
+                    type="text" 
+                    id="templateCode" 
+                    placeholder="Start typing to search..."
+                    autocomplete="off"
+                >
+                <div id="templateCodeList" class="autocomplete-items"></div>
+            </div>
+            <div id="templateCodeSelected" class="selected-value"></div>
+        </div>
+    </div>
+
+    <script>
+        // Mock data for demonstration
+        const MOCK_MATERIAL_CODES = ["*Cust Stock","*EMB-PRM-EST","*EMB-STD-EST","~BOND-ST201117-WH1","~BOND-ST2085011-WH1","~C1S-U121812C-WH1","~C1S-U141812C-WH1","~C2S-D121812C-WH1","~C2S-D141812C-WH1","~C2S-D141913C-WH1","~C2S-D161812C-WH1","~CVDUL-DG1001812-WH1","~CVDUL-DG1001913-WH1","~CVDUL-DG801812-WH1","~CVGLS-DG1001812-WH1","~CVGLS-DG1001913-WH1","~CVGLS-DG801812-WH1","~CVSMT-DG1001812-WH1","~CVSMT-DG801812-NWH","~CVSMT-DG8085011-NWH","~CVSMT-OP1001711-WH1","~CVSMT-OP10085011-WH1","~CVSMT-OP1201812-WH1","~CVSMT-OP1202335-WH1","~CVSMT-OP12085011-WH1","~CVSMT-OP651812-WH1","~CVSMT-OP801812-WH1","~ECOM-#10R-24-DIGI-SS-002","~ECOM-#10W-24-DIGI-SS-003","~ECOM-#9R-24-DIGI-SS-001","~ENCOM-10RG24HB-WH1","~ENCOM-10RG24SB-WH1","~ENCOM-10WN24HB-WH1","~ENCOM-10WN24SB-WH1","~ENCOM-634RG24-WH1","~ENCOM-634RM24-WH1","~ENCOM-9RG24-WH1","~ENCOM-9RG24SB-WH1","~ENCOM-BK24912-WH1","~ENCOM-CT2469-WH1","~NCR2-2PTR85011-CAWH","~NCR3-3PTR85011-PCAW","~TXDUL-DG1001218-WH1","~TXDUL-DG1001319-WH91","~TXDUL-DG801218-WH1","~TXGLS-DG1001218-WH1","~TXGLS-DG1001319-WH1","~TXGLS-DG801218-WH1","~TXSYN-6mil1218_0001","~TXWHT-OP1001218-WH1","~TXWHT-OP601117-WH1","~TXWHT-OP601218-WH1","~TXWHT-OP6085011-WH1","~TXWHT-OP701218-WH1","~TXWHT-OP7085011-WH1","~TXWHT-OP801218-WH1","~TXWHT-SO601117-WH1","~TXWHT-SO601925-WH1","~TXWHT-SO6085011-WH1","~TXWHT-SO701117-WH1","1INK01-PMS-0XXX","1INK01-PMS-XXXM","1INKDI-PMS-0XXX","1INKDI-PMS-XXXM","1INKKM-1 Black","1INKKM-1 CMYK","45blk12-4","4DGLBL_0001_100","4DGLBL_0002_30","AAA-PRM-BAN-001","AAA-PRM-HOL-001","AAA-PRM-ICE-050","AAA-PRM-KOOZIE-001","AAA-PRM-MASK","AAA-PRM-SANI-050","AAA-PRM-STR-050","AAA-PRM-TBLCVR-001","AAA-PRM-TENT-001","AAA-PRM-TIRE-050","AAA-PRT-FLYER-CLBALL-050","AAA-PRT-FLYER-CMFG-025","AAA-PRT-FLYER-CORAA-025","AAA-PRT-FLYER-FLEET-025","AAA-PRT-FLYER-TACF-050","AAS-LAM-MAT54","AASINK-DP-598050-YL","AASINK-DP-598051-MG","AASINK-DP-598052-CY","AASINK-DP-598053-BK","AASINK-DP-598054-LCY","AASINK-DP-598055-LMG","AASINK-DP-598056-GY","AASINK-DP-598060-CLN","AASMTL-DP-598519","AASMTL-DP-999786JET54","AASMTL-DP-999789JET54","AASMTL-ELE-11914","AASMTL-ELE-18778","AASMTL-ELE-20059"];
+
+        const MOCK_TEMPLATE_CODES = ["*Template-A","*Template-B","AAA-TEMP-001","AAA-TEMP-002","TEMPLATE-BOND-001","TEMPLATE-ECOM-001","TEMPLATE-STD-001"];
+
+        class AutoComplete {
+            constructor(inputId, listId, selectedId, mockData) {
+                this.input = document.getElementById(inputId);
+                this.list = document.getElementById(listId);
+                this.selectedDiv = document.getElementById(selectedId);
+                this.mockData = mockData;
+                this.currentFocus = -1;
+                this.debounceTimer = null;
+
+                this.init();
+            }
+
+            init() {
+                this.input.addEventListener('input', (e) => this.handleInput(e));
+                this.input.addEventListener('keydown', (e) => this.handleKeydown(e));
+                document.addEventListener('click', (e) => this.handleClickOutside(e));
+            }
+
+            handleInput(e) {
+                const term = e.target.value.trim();
+                
+                clearTimeout(this.debounceTimer);
+                
+                if (term.length === 0) {
+                    this.closeList();
+                    return;
+                }
+
+                this.debounceTimer = setTimeout(() => {
+                    this.fetchResults(term);
+                }, 300);
+            }
+
+            async fetchResults(term) {
+                this.list.innerHTML = '<div class="loading">Loading...</div>';
+                this.list.classList.add('active');
+
+                // Simulate network delay
+                await new Promise(resolve => setTimeout(resolve, 200));
+
+                // Filter mock data
+                const filteredItems = this.mockData.filter(item => 
+                    item.toLowerCase().includes(term.toLowerCase())
+                );
+
+                if (filteredItems.length > 0) {
+                    this.displayResults(filteredItems);
+                } else {
+                    this.list.innerHTML = '<div class="no-results">No results found</div>';
+                }
+            }
+
+            displayResults(items) {
+                this.list.innerHTML = '';
+                this.currentFocus = -1;
+
+                items.forEach((item, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'autocomplete-item';
+                    div.textContent = item;
+                    div.addEventListener('click', () => this.selectItem(item));
+                    this.list.appendChild(div);
+                });
+            }
+
+            selectItem(value) {
+                this.input.value = value;
+                this.selectedDiv.innerHTML = `<strong>Selected:</strong> ${value}`;
+                this.selectedDiv.classList.add('show');
+                this.closeList();
+            }
+
+            handleKeydown(e) {
+                const items = this.list.getElementsByClassName('autocomplete-item');
+                
+                if (e.keyCode === 40) { // Down arrow
+                    e.preventDefault();
+                    this.currentFocus++;
+                    this.setActive(items);
+                } else if (e.keyCode === 38) { // Up arrow
+                    e.preventDefault();
+                    this.currentFocus--;
+                    this.setActive(items);
+                } else if (e.keyCode === 13) { // Enter
+                    e.preventDefault();
+                    if (this.currentFocus > -1 && items[this.currentFocus]) {
+                        items[this.currentFocus].click();
+                    }
+                } else if (e.keyCode === 27) { // Escape
+                    this.closeList();
+                }
+            }
+
+            setActive(items) {
+                if (!items || items.length === 0) return;
+                
+                this.removeActive(items);
+                
+                if (this.currentFocus >= items.length) this.currentFocus = 0;
+                if (this.currentFocus < 0) this.currentFocus = items.length - 1;
+                
+                items[this.currentFocus].classList.add('active');
+                items[this.currentFocus].scrollIntoView({ block: 'nearest' });
+            }
+
+            removeActive(items) {
+                for (let item of items) {
+                    item.classList.remove('active');
+                }
+            }
+
+            handleClickOutside(e) {
+                if (e.target !== this.input && e.target !== this.list) {
+                    this.closeList();
+                }
+            }
+
+            closeList() {
+                this.list.classList.remove('active');
+                this.list.innerHTML = '';
+                this.currentFocus = -1;
+            }
+        }
+
+        // Initialize autocomplete with mock data
+        new AutoComplete('materialCode', 'materialCodeList', 'materialCodeSelected', MOCK_MATERIAL_CODES);
+        new AutoComplete('templateCode', 'templateCodeList', 'templateCodeSelected', MOCK_TEMPLATE_CODES);
+    </script>
+</body>
+</html>
