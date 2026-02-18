@@ -32,8 +32,10 @@ python3 -m http.server 8000
 
 ## API Endpoints
 The application connects to:
-- **Material Codes**: `https://sandbox.strategicfactory.com/home/GetMaterialCodes?term=&token=04c62401d9f347cd87f0f1a5456f0492`
-- **Template Codes**: `https://sandbox.strategicfactory.com/home/GetTemplateCodes?term=&token=04c62401d9f347cd87f0f1a5456f0492`
+- **Material Codes**: `https://sandbox.strategicfactory.com/home/GetMaterialCodes?term=<SEARCH_TERM>&token=<YOUR_TOKEN>`
+- **Template Codes**: `https://sandbox.strategicfactory.com/home/GetTemplateCodes?term=<SEARCH_TERM>&token=<YOUR_TOKEN>`
+
+**Note**: The default token in the code is a sandbox/demo token. Replace it with your own token if needed by editing the `TOKEN` constant at the top of the JavaScript section in `index.html`.
 
 Both endpoints return JSON in the format:
 ```json
