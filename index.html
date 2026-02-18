@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Get Codes</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+
+        .input-group {
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .autocomplete-wrapper {
+            position: relative;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .autocomplete-items {
+            position: absolute;
+            border: 1px solid #d4d4d4;
+            border-top: none;
+            z-index: 99;
+            top: 100%;
+            left: 0;
+            right: 0;
+            max-height: 300px;
+            overflow-y: auto;
+            background: white;
+            border-radius: 0 0 8px 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            display: none;
+        }
+
+        .autocomplete-items.active {
+            display: block;
+        }
+
+        .autocomplete-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.2s ease;
+        }
+
+        .autocomplete-item:hover {
+            background-color: #f5f5f5;
+        }
+
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-item.active {
+            background-color: #667eea;
+            color: white;
+        }
+
+        .loading {
+            padding: 12px 16px;
+            color: #999;
+            text-align: center;
+            font-style: italic;
+        }
+
+        .no-results {
+            padding: 12px 16px;
+            color: #999;
+            text-align: center;
+        }
+
+        .selected-value {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            font-size: 14px;
+            color: #666;
+            display: none;
+        }
+
+        .selected-value.show {
+            display: block;
+        }
+
+        .selected-value strong {
+            color: #333;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 24px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Get Codes</h1>
+        
+        <div class="input-group">
+            <label for="materialCode">Material Code</label>
+            <div class="autocomplete-wrapper">
+                <input 
+                    type="text" 
+                    id="materialCode" 
+                    placeholder="Start typing to search..."
+                    autocomplete="off"
+                >
+                <div id="materialCodeList" class="autocomplete-items"></div>
+            </div>
+            <div id="materialCodeSelected" class="selected-value"></div>
+        </div>
+
+        <div class="input-group">
+            <label for="templateCode">Template Code</label>
+            <div class="autocomplete-wrapper">
+                <input 
+                    type="text" 
+                    id="templateCode" 
+                    placeholder="Start typing to search..."
+                    autocomplete="off"
+                >
+                <div id="templateCodeList" class="autocomplete-items"></div>
+            </div>
+            <div id="templateCodeSelected" class="selected-value"></div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - Replace with your own token if needed
+        // This is a sandbox token provided for demonstration purposes
+        const TOKEN = '04c62401d9f347cd87f0f1a5456f0492';
+        const MATERIAL_ENDPOINT = 'https://sandbox.strategicfactory.com/home/GetMaterialCodes';
+        const TEMPLATE_ENDPOINT = 'https://sandbox.strategicfactory.com/home/GetTemplateCodes';
+
+        class AutoComplete {
+            constructor(inputId, listId, selectedId, endpoint) {
+                this.input = document.getElementById(inputId);
+                this.list = document.getElementById(listId);
+                this.selectedDiv = document.getElementById(selectedId);
+                this.endpoint = endpoint;
+                this.currentFocus = -1;
+                this.debounceTimer = null;
+                this.currentRequest = null;
+
+                this.init();
+            }
+
+            init() {
+                this.input.addEventListener('input', (e) => this.handleInput(e));
+                this.input.addEventListener('keydown', (e) => this.handleKeydown(e));
+                document.addEventListener('click', (e) => this.handleClickOutside(e));
+            }
+
+            handleInput(e) {
+                const term = e.target.value.trim();
+                
+                clearTimeout(this.debounceTimer);
+                
+                if (term.length === 0) {
+                    this.closeList();
+                    return;
+                }
+
+                this.debounceTimer = setTimeout(() => {
+                    this.fetchResults(term);
+                }, 300);
+            }
+
+            async fetchResults(term) {
+                if (this.currentRequest) {
+                    this.currentRequest.abort();
+                }
+
+                this.currentRequest = new AbortController();
+                
+                this.list.innerHTML = '<div class="loading">Loading...</div>';
+                this.list.classList.add('active');
+
+                try {
+                    const url = `${this.endpoint}?term=${encodeURIComponent(term)}&token=${TOKEN}`;
+                    const response = await fetch(url, {
+                        signal: this.currentRequest.signal
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+
+                    const data = await response.json();
+                    
+                    if (data.success && data.items && data.items.length > 0) {
+                        this.displayResults(data.items);
+                    } else {
+                        this.list.innerHTML = '<div class="no-results">No results found</div>';
+                    }
+                } catch (error) {
+                    if (error.name !== 'AbortError') {
+                        console.error('Fetch error:', error);
+                        this.list.innerHTML = '<div class="no-results">Error loading results</div>';
+                    }
+                }
+            }
+
+            displayResults(items) {
+                this.list.innerHTML = '';
+                this.currentFocus = -1;
+
+                items.forEach((item, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'autocomplete-item';
+                    div.textContent = item;
+                    div.addEventListener('click', () => this.selectItem(item));
+                    this.list.appendChild(div);
+                });
+            }
+
+            selectItem(value) {
+                this.input.value = value;
+                this.selectedDiv.innerHTML = `<strong>Selected:</strong> ${value}`;
+                this.selectedDiv.classList.add('show');
+                this.closeList();
+            }
+
+            handleKeydown(e) {
+                const items = this.list.getElementsByClassName('autocomplete-item');
+                
+                if (e.keyCode === 40) { // Down arrow
+                    e.preventDefault();
+                    this.currentFocus++;
+                    this.setActive(items);
+                } else if (e.keyCode === 38) { // Up arrow
+                    e.preventDefault();
+                    this.currentFocus--;
+                    this.setActive(items);
+                } else if (e.keyCode === 13) { // Enter
+                    e.preventDefault();
+                    if (this.currentFocus > -1 && items[this.currentFocus]) {
+                        items[this.currentFocus].click();
+                    }
+                } else if (e.keyCode === 27) { // Escape
+                    this.closeList();
+                }
+            }
+
+            setActive(items) {
+                if (!items || items.length === 0) return;
+                
+                this.removeActive(items);
+                
+                if (this.currentFocus >= items.length) this.currentFocus = 0;
+                if (this.currentFocus < 0) this.currentFocus = items.length - 1;
+                
+                items[this.currentFocus].classList.add('active');
+                items[this.currentFocus].scrollIntoView({ block: 'nearest' });
+            }
+
+            removeActive(items) {
+                for (let item of items) {
+                    item.classList.remove('active');
+                }
+            }
+
+            handleClickOutside(e) {
+                if (e.target !== this.input && e.target !== this.list) {
+                    this.closeList();
+                }
+            }
+
+            closeList() {
+                this.list.classList.remove('active');
+                this.list.innerHTML = '';
+                this.currentFocus = -1;
+            }
+        }
+
+        // Initialize autocomplete for both inputs
+        new AutoComplete('materialCode', 'materialCodeList', 'materialCodeSelected', MATERIAL_ENDPOINT);
+        new AutoComplete('templateCode', 'templateCodeList', 'templateCodeSelected', TEMPLATE_ENDPOINT);
+    </script>
+</body>
+</html>
